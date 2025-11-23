@@ -35,6 +35,11 @@ export class UsersService {
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
 
+    // Generate 4-digit verification code
+    const verificationCode = Math.floor(1000 + Math.random() * 9000).toString();
+    const verificationCodeExpires = new Date();
+    verificationCodeExpires.setMinutes(verificationCodeExpires.getMinutes() + 15); // 15 minutes expiry
+
     // Create new user
     try {
       const newUser = new this.userModel({
@@ -42,6 +47,9 @@ export class UsersService {
         password: hashedPassword,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        verificationCode,
+        verificationCodeExpires,
+        isVerified: false,
       });
 
       const savedUser = await newUser.save();
@@ -55,6 +63,16 @@ export class UsersService {
       return {
         accessToken,
         user: userWithoutPassword,
+        // In development, return verification code for testing
+        // In production, send verification email instead
+        verificationCode:
+          process.env.NODE_ENV === 'development'
+            ? verificationCode
+            : undefined,
+        message:
+          process.env.NODE_ENV === 'production'
+            ? 'Please check your email to verify your account'
+            : 'Account created successfully. Use the verificationCode to verify your email.',
       };
     } catch (error) {
       if (error.code === 11000) {

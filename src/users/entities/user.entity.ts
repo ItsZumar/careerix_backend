@@ -16,6 +16,15 @@ export class User {
 
   @Prop({ required: true, trim: true })
   lastName: string;
+
+  @Prop({ default: false })
+  isVerified: boolean;
+
+  @Prop({ required: false })
+  verificationCode?: string;
+
+  @Prop({ required: false })
+  verificationCodeExpires?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
