@@ -26,7 +26,9 @@ export class UsersService {
     const normalizedEmail = email.toLowerCase().trim();
 
     // Check if user already exists
-    const existingUser = await this.userModel.findOne({ email: normalizedEmail });
+    const existingUser = await this.userModel.findOne({
+      email: normalizedEmail,
+    });
     if (existingUser) {
       throw new ConflictException('User with this email already exists');
     }
@@ -38,7 +40,9 @@ export class UsersService {
     // Generate 4-digit verification code
     const verificationCode = Math.floor(1000 + Math.random() * 9000).toString();
     const verificationCodeExpires = new Date();
-    verificationCodeExpires.setMinutes(verificationCodeExpires.getMinutes() + 15); // 15 minutes expiry
+    verificationCodeExpires.setMinutes(
+      verificationCodeExpires.getMinutes() + 15,
+    ); // 15 minutes expiry
 
     // Create new user
     try {
@@ -63,12 +67,8 @@ export class UsersService {
       return {
         accessToken,
         user: userWithoutPassword,
-        // In development, return verification code for testing
-        // In production, send verification email instead
         verificationCode:
-          process.env.NODE_ENV === 'development'
-            ? verificationCode
-            : undefined,
+          process.env.NODE_ENV === 'development' ? verificationCode : undefined,
         message:
           process.env.NODE_ENV === 'production'
             ? 'Please check your email to verify your account'
