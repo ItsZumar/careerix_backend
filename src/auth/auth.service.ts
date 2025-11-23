@@ -11,6 +11,8 @@ import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { User, UserDocument } from '../users/entities/user.entity';
 
 @Injectable()
@@ -57,7 +59,7 @@ export class AuthService {
   }
 
   async verifyEmail(verifyEmailDto: VerifyEmailDto) {
-    const { email, code } = verifyEmailDto;
+    const { email, otpCode } = verifyEmailDto;
 
     // Normalize email to lowercase
     const normalizedEmail = email.toLowerCase().trim();
@@ -65,7 +67,7 @@ export class AuthService {
     // Find user by email and verification code
     const user = await this.userModel.findOne({
       email: normalizedEmail,
-      verificationCode: code,
+      verificationCode: otpCode,
       verificationCodeExpires: { $gt: new Date() },
     });
 
@@ -129,6 +131,72 @@ export class AuthService {
         'If the email exists, a verification code has been sent.',
       // Remove this in production - only for development/testing
       verificationCode: process.env.NODE_ENV === 'development' ? verificationCode : undefined,
+    };
+  }
+
+  async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
+    const { email } = forgotPasswordDto;
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Find user by email
+    const user = await this.userModel.findOne({ email: normalizedEmail });
+    if (!user) {
+      // Don't reveal if user exists for security
+      return {
+        message:
+          'If the email exists, a password reset code has been sent.',
+      };
+    }
+
+    // Generate 4-digit reset code
+    const resetCode = Math.floor(1000 + Math.random() * 9000).toString();
+    const resetCodeExpires = new Date();
+    resetCodeExpires.setMinutes(resetCodeExpires.getMinutes() + 15); // 15 minutes expiry
+
+    // Update user with reset code
+    user.resetCode = resetCode;
+    user.resetCodeExpires = resetCodeExpires;
+    await user.save();
+
+    // In a real application, you would send an email here
+    // For now, we'll return the code (remove this in production)
+    return {
+      message:
+        'If the email exists, a password reset code has been sent.',
+      // Remove this in production - only for development/testing
+      resetCode: process.env.NODE_ENV === 'development' ? resetCode : undefined,
+    };
+  }
+
+  async resetPassword(resetPasswordDto: ResetPasswordDto) {
+    const { email, otpCode, newPassword } = resetPasswordDto;
+
+    // Normalize email to lowercase
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Find user by email and reset code
+    const user = await this.userModel.findOne({
+      email: normalizedEmail,
+      resetCode: otpCode,
+      resetCodeExpires: { $gt: new Date() },
+    });
+
+    if (!user) {
+      throw new BadRequestException('Invalid or expired reset code');
+    }
+
+    // Hash new password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
+
+    // Update user password and clear reset code
+    user.password = hashedPassword;
+    user.resetCode = null as any;
+    user.resetCodeExpires = null as any;
+    await user.save();
+
+    return {
+      message: 'Password reset successfully',
     };
   }
 }

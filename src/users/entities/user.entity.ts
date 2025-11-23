@@ -25,6 +25,12 @@ export class User {
 
   @Prop({ required: false })
   verificationCodeExpires?: Date;
+
+  @Prop({ required: false })
+  resetCode?: string;
+
+  @Prop({ required: false })
+  resetCodeExpires?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

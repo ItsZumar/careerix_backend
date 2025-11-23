@@ -15,6 +15,6 @@ export class VerifyEmailDto {
   @IsNotEmpty({ message: 'Verification code is required' })
   @Length(4, 4, { message: 'Verification code must be exactly 4 digits' })
   @Matches(/^\d{4}$/, { message: 'Verification code must be 4 digits' })
-  code: string;
+  otpCode: string;
 }
 
