@@ -2,6 +2,8 @@ import {
   Injectable,
   ConflictException,
   InternalServerErrorException,
+  NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -10,6 +12,8 @@ import { JwtService } from '@nestjs/jwt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { SignupDto } from './dto/signup.dto';
+import { SetupProfileDto } from './dto/setup-profile.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { User, UserDocument } from './entities/user.entity';
 
 @Injectable()
@@ -20,7 +24,7 @@ export class UsersService {
   ) {}
 
   async signup(signupDto: SignupDto) {
-    const { email, password, firstName, lastName } = signupDto;
+    const { email, password } = signupDto;
 
     // Normalize email to lowercase
     const normalizedEmail = email.toLowerCase().trim();
@@ -49,8 +53,6 @@ export class UsersService {
       const newUser = new this.userModel({
         email: normalizedEmail,
         password: hashedPassword,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
         verificationCode,
         verificationCodeExpires,
         isVerified: false,
@@ -100,5 +102,158 @@ export class UsersService {
 
   remove(id: number) {
     return `This action removes a #${id} user`;
+  }
+
+  async setupProfile(userId: string, setupProfileDto: SetupProfileDto) {
+    const { username, phoneNumber, gender, occupation, skillsAndExpertise, location } =
+      setupProfileDto;
+
+    // Find user by ID
+    const user = await this.userModel.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Check if username is already taken by another user
+    const existingUsername = await this.userModel.findOne({
+      username: username.toLowerCase().trim(),
+      _id: { $ne: userId },
+    });
+    if (existingUsername) {
+      throw new ConflictException('Username is already taken');
+    }
+
+    // Check if phone number is already taken by another user
+    const existingPhone = await this.userModel.findOne({
+      phoneNumber: phoneNumber.trim(),
+      _id: { $ne: userId },
+    });
+    if (existingPhone) {
+      throw new ConflictException('Phone number is already registered');
+    }
+
+    // Update user profile
+    try {
+      user.username = username.toLowerCase().trim();
+      user.phoneNumber = phoneNumber.trim();
+      user.gender = gender;
+      user.occupation = occupation.trim();
+      user.skillsAndExpertise = skillsAndExpertise;
+      user.location = location.trim();
+
+      const updatedUser = await user.save();
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = updatedUser.toObject();
+      return {
+        message: 'Profile setup completed successfully',
+        user: userWithoutPassword,
+      };
+    } catch (error) {
+      if (error.code === 11000) {
+        if (error.keyPattern?.username) {
+          throw new ConflictException('Username is already taken');
+        }
+        if (error.keyPattern?.phoneNumber) {
+          throw new ConflictException('Phone number is already registered');
+        }
+      }
+      throw new InternalServerErrorException('Failed to update profile');
+    }
+  }
+
+  async updateProfile(userId: string, updateProfileDto: UpdateProfileDto) {
+    // Find user by ID
+    const user = await this.userModel.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const {
+      username,
+      email,
+      password,
+      phoneNumber,
+      gender,
+      occupation,
+    } = updateProfileDto;
+
+    // Check for duplicate username if username is being updated
+    if (username) {
+      const existingUsername = await this.userModel.findOne({
+        username: username.toLowerCase().trim(),
+        _id: { $ne: userId },
+      });
+      if (existingUsername) {
+        throw new ConflictException('Username is already taken');
+      }
+      user.username = username.toLowerCase().trim();
+    }
+
+    // Check for duplicate email if email is being updated
+    if (email) {
+      const normalizedEmail = email.toLowerCase().trim();
+      const existingEmail = await this.userModel.findOne({
+        email: normalizedEmail,
+        _id: { $ne: userId },
+      });
+      if (existingEmail) {
+        throw new ConflictException('Email is already registered');
+      }
+      user.email = normalizedEmail;
+    }
+
+    // Hash password if password is being updated
+    if (password) {
+      const saltRounds = 10;
+      user.password = await bcrypt.hash(password, saltRounds);
+    }
+
+    // Update phone number if provided
+    if (phoneNumber) {
+      const existingPhone = await this.userModel.findOne({
+        phoneNumber: phoneNumber.trim(),
+        _id: { $ne: userId },
+      });
+      if (existingPhone) {
+        throw new ConflictException('Phone number is already registered');
+      }
+      user.phoneNumber = phoneNumber.trim();
+    }
+
+    // Update gender if provided
+    if (gender) {
+      user.gender = gender;
+    }
+
+    // Update occupation if provided
+    if (occupation) {
+      user.occupation = occupation.trim();
+    }
+
+    // Save updated user
+    try {
+      const updatedUser = await user.save();
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = updatedUser.toObject();
+      return {
+        message: 'Profile updated successfully',
+        user: userWithoutPassword,
+      };
+    } catch (error) {
+      if (error.code === 11000) {
+        if (error.keyPattern?.username) {
+          throw new ConflictException('Username is already taken');
+        }
+        if (error.keyPattern?.email) {
+          throw new ConflictException('Email is already registered');
+        }
+        if (error.keyPattern?.phoneNumber) {
+          throw new ConflictException('Phone number is already registered');
+        }
+      }
+      throw new InternalServerErrorException('Failed to update profile');
+    }
   }
 }

@@ -19,13 +19,5 @@ export class SignupDto {
       'Password must contain at least one uppercase letter, one lowercase letter, and one number',
   })
   password: string;
-
-  @IsString()
-  @IsNotEmpty({ message: 'First name is required' })
-  firstName: string;
-
-  @IsString()
-  @IsNotEmpty({ message: 'Last name is required' })
-  lastName: string;
 }
 

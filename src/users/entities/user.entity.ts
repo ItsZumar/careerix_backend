@@ -11,12 +11,6 @@ export class User {
   @Prop({ required: true })
   password: string;
 
-  @Prop({ required: true, trim: true })
-  firstName: string;
-
-  @Prop({ required: true, trim: true })
-  lastName: string;
-
   @Prop({ default: false })
   isVerified: boolean;
 
@@ -31,6 +25,24 @@ export class User {
 
   @Prop({ required: false })
   resetCodeExpires?: Date;
+
+  @Prop({ required: false, unique: true, sparse: true, trim: true })
+  username?: string;
+
+  @Prop({ required: false, trim: true })
+  phoneNumber?: string;
+
+  @Prop({ required: false, enum: ['male', 'female', 'other', 'prefer_not_to_say'] })
+  gender?: string;
+
+  @Prop({ required: false, trim: true })
+  occupation?: string;
+
+  @Prop({ required: false, type: [String] })
+  skillsAndExpertise?: string[];
+
+  @Prop({ required: false, trim: true })
+  location?: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
